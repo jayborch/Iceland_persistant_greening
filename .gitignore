@@ -1,0 +1,18 @@
+# Only the R scripts, README and RStudio project go to GitHub.
+# Data are on Zenodo; outputs are made by 00_run_all.R.
+data/
+published_version/
+output/
+*.rds
+*.tif
+*.csv
+*.png
+*.gif
+*.zip
+
+# R / RStudio
+.Rproj.user/
+.Rhistory
+.RData
+.Ruserdata
+.DS_Store
