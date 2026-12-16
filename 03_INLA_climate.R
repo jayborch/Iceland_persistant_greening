@@ -190,6 +190,7 @@ VAL_SEED      <- 2026       # same seed -> same holdout cells / same block folds
 #   "gdd5"     : growing degree days > 5 °C instead of June-August temperature
 #   "snowoff"  : snow-off date instead of June-August temperature
 #   "from1996" : years 1990-1995 left out
+#   "to2020"   : years 2021-2025 left out
 #   "slowdf4"  : less flexible national curve (SLOW_DF 4)
 SENS_RUN <- NULL            # NULL = main run; or one of the names above
 YEAR_MIN <- NULL; YEAR_MAX <- NULL
@@ -199,6 +200,7 @@ SENS_PRESETS <- list(
   gdd5     = list(CLIM_VAR = "gdd5_anom", CLIM_STANDARDISE = TRUE),
   snowoff  = list(CLIM_VAR = "snow_off_doy_anom", CLIM_STANDARDISE = TRUE),
   from1996 = list(YEAR_MIN = 1996),
+  to2020   = list(YEAR_MAX = 2020),
   slowdf4  = list(SLOW_DF = 4))
 if (!is.null(SENS_RUN)) {
   if (VALIDATE) stop("Set VALIDATE <- FALSE for a sensitivity run")
@@ -207,7 +209,7 @@ if (!is.null(SENS_RUN)) {
   WARM_FROM <- OUT_DIR
   OUT_DIR <- file.path(OUT_DIR, paste0("sens_", SENS_RUN))
   cat("SENSITIVITY RUN '", SENS_RUN, "' -> ", OUT_DIR, " | CLIM_VAR ", CLIM_VAR, " | SLOW_DF ", SLOW_DF,
-      " | years ", if (is.null(YEAR_MIN)) "all" else paste0(YEAR_MIN, "-"), "\n", sep = "")
+      " | years ", if (is.null(YEAR_MIN)) "" else YEAR_MIN, "-", if (is.null(YEAR_MAX)) "" else YEAR_MAX, "\n", sep = "")
 }
 
 if (VALIDATE) {

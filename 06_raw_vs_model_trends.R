@@ -103,7 +103,7 @@ trend <- rr(fx("t")) + outer(cells$elev_std, fx("t_elev")) + fld("v") + fld("vl"
 # the cell's own slope b_c: model cell index = factor(cell_id) over the fitted cells
 if (has("cell2")) {
   B2 <- get_mat("cell2")
-  ids <- sort(unique(cy$cell_id))
+  ids <- sort(unique(cy[year %in% years]$cell_id))   # cells in the fit (its years only)
   if (nrow(B2) == length(ids)) {
     trend <- trend + B2[match(cells$cell_id, ids), , drop = FALSE]
     cat("Cell-specific slopes included\n")
@@ -196,10 +196,11 @@ print(dcast(xt, raw ~ model, value.var = "N", fill = 0))
 cat(sprintf("\n== B. Period sensitivity: start %d-%d x end %d-%d (%d periods) ==\n",
             min(START_YEARS), max(START_YEARS), min(END_YEARS), max(END_YEARS), nrow(periods)))
 rng <- function(v) sprintf("%.4f to %.4f (range %.4f)", min(v), max(v), diff(range(v)))
-cat("  National trend, raw (median of cell Sen slopes):", rng(PS$raw_median), "\n")
+cat("  National trend, raw (mean of cell Sen slopes):  ", rng(PS$raw_mean), "\n")
+cat("  National trend, raw (median of cell Sen slopes):", rng(PS$raw_median), "  (for reference)\n")
 cat("  National trend, model (mean lasting condition): ", rng(PS$model_nat), "\n")
 cat(sprintf("  Raw trend changes %.1f x as much as the model trend between periods\n",
-            diff(range(PS$raw_median)) / diff(range(PS$model_nat))))
+            diff(range(PS$raw_mean)) / diff(range(PS$model_nat))))
 cat("  Share of cells with significant greening, raw:   ", pc(min(PS$raw_green)), "to", pc(max(PS$raw_green)), "\n")
 cat("  Share of cells with significant greening, model: ", pc(min(PS$mod_green)), "to", pc(max(PS$mod_green)), "\n")
 cat("\n  Per cell, across the", nrow(periods), "periods:\n")
@@ -208,9 +209,9 @@ cat(sprintf("    median SD of the cell's trend: raw %.4f | model %.4f (ratio %.1
 cat(sprintf("    cells whose raw trend changes sign between periods: %s\n", pc(mean(SP$raw_sign_changes))))
 cat(sprintf("    cells whose raw significance class changes:         %s\n", pc(mean(SP$raw_sig_changes))))
 cat("\n  Trend by start year (end", max(END_YEARS), "):\n")
-print(PS[end == max(END_YEARS), .(start, raw_median, model_nat, model_nat_lo, model_nat_hi, raw_green, mod_green)], digits = 3)
+print(PS[end == max(END_YEARS), .(start, raw_mean, raw_median, model_nat, model_nat_lo, model_nat_hi, raw_green, mod_green)], digits = 3)
 cat("\n  Trend by end year (start", min(START_YEARS), "):\n")
-print(PS[start == min(START_YEARS), .(end, raw_median, model_nat, model_nat_lo, model_nat_hi, raw_green, mod_green)], digits = 3)
+print(PS[start == min(START_YEARS), .(end, raw_mean, raw_median, model_nat, model_nat_lo, model_nat_hi, raw_green, mod_green)], digits = 3)
 sink()
 
 # =========================================================================
@@ -228,18 +229,18 @@ plot(F0$model, F0$sen, pch = 16, cex = 0.35, col = adjustcolor(C_RAW, 0.35), xli
 abline(0, 1, col = "grey30"); abline(h = 0, v = 0, col = "grey88")
 
 line_panel <- function(sub, xv, xlab, main) {
-  yl <- range(c(sub$raw_median, sub$model_nat_lo, sub$model_nat_hi))
-  plot(sub[[xv]], sub$raw_median, type = "n", ylim = yl, las = 1, bty = "n", xlab = xlab,
+  yl <- range(c(sub$raw_mean, sub$model_nat_lo, sub$model_nat_hi))
+  plot(sub[[xv]], sub$raw_mean, type = "n", ylim = yl, las = 1, bty = "n", xlab = xlab,
        ylab = "National trend (NDVI/decade)", main = main, font.main = 1, cex.main = 1)
   polygon(c(sub[[xv]], rev(sub[[xv]])), c(sub$model_nat_lo, rev(sub$model_nat_hi)),
           col = adjustcolor(C_MOD, 0.2), border = NA)
   lines(sub[[xv]], sub$model_nat, col = C_MOD, lwd = 2.2); points(sub[[xv]], sub$model_nat, pch = 19, col = C_MOD)
-  lines(sub[[xv]], sub$raw_median, col = C_RAW, lwd = 2.2); points(sub[[xv]], sub$raw_median, pch = 21, bg = "white", col = C_RAW)
+  lines(sub[[xv]], sub$raw_mean, col = C_RAW, lwd = 2.2); points(sub[[xv]], sub$raw_mean, pch = 21, bg = "white", col = C_RAW)
 }
 line_panel(PS[end == max(END_YEARS)], "start", "Start year",
            sprintf("(b) Trend to %d by start year", max(END_YEARS)))
 legend("topright", bty = "n", cex = 0.85, lwd = 2.2, pch = c(21, 19), pt.bg = "white", col = c(C_RAW, C_MOD),
-       legend = c("Raw (median of cell Theil-Sen)", "Model lasting condition (95% CrI)"))
+       legend = c("Raw (mean of cell Theil-Sen slopes)", "Model lasting condition (95% CrI)"))
 line_panel(PS[start == min(START_YEARS)], "end", "End year",
            sprintf("(c) Trend from %d by end year", min(START_YEARS)))
 

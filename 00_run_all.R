@@ -24,6 +24,7 @@
 #   5-8   05_paper_numbers.R, 06_raw_vs_model_trends.R,
 #         07_publication_figures.R, 08_animate_ndvi.R   -> inside 07_model_final/
 #   3     03_INLA_climate.R (validation)  07_model_final/validate_cells   10% of cells withheld
+#   3,6,9 refits without 1990-95 / 2021-25  06_model_fine/sens_*, window_refits   (Figure S4)
 #         collected copies of everything in the manuscript -> paper/
 ###########################################################################
 
@@ -36,6 +37,7 @@ CLIM_VAR   <- "t_jja_anom"     # run pauses after screening if another variable 
 CLIM_TERMS <- "elev"           # beta = b_T + b_Te x elevation (no spatial beta field)
 RUN_VALIDATION   <- TRUE       # holdout validation (Table 4)
 RUN_ANIMATIONS   <- TRUE       # Animations S1-S3 (needs the magick package)
+RUN_WINDOW_REFITS <- TRUE      # refit (fine mesh, fast) without 1990-95 and without 2021-25 (Figure S4)
 VALIDATION_LEVEL <- "standard" # mesh for the holdout fit: "preview" (~2-3 h) or "standard"
 STOP_AFTER <- NULL             # e.g. "screening" to stop and look before the climate fits
 REDO       <- character()      # labels to rerun, e.g. "figures"
@@ -47,7 +49,8 @@ SCRIPTS <- c(calibration = "01_clean_calibrate_annual.R",
              numbers     = "05_paper_numbers.R",
              raw_model   = "06_raw_vs_model_trends.R",
              figures     = "07_publication_figures.R",
-             animations  = "08_animate_ndvi.R")
+             animations  = "08_animate_ndvi.R",
+             windows     = "09_window_refits.R")
 miss <- SCRIPTS[!file.exists(SCRIPTS)]
 if (length(miss)) stop("Not found in ", getwd(), ": ", paste(miss, collapse = ", "))
 
@@ -169,6 +172,28 @@ if (RUN_VALIDATION) {
 }
 
 # =========================================================================
+# Does the model trend depend on the years in the record? (fine mesh, fast approximation)
+#   step 6 on the full-record fit with the same settings (06_model_fine) for the windows,
+#   two refits with years left out (03 SENS_RUN "from1996" / "to2020" -> 06_model_fine/sens_*),
+#   step 6 on each, then step 9 compares them. Same mesh and approximation as the validation.
+# =========================================================================
+if (RUN_WINDOW_REFITS) {
+  run_step("raw_vs_model_fine", SCRIPTS[["raw_model"]],
+           set = list(MODEL_DIR = D$fine, CY_CSV = CY, N_SAMPLES = N_SAMPLES,
+                      START_YEARS = c(1990, 1996), END_YEARS = c(2020, 2025)))
+  WIN <- list(from1996 = c(1996, 2025), to2020 = c(1990, 2020))
+  for (nm in names(WIN)) {
+    s <- fit_set(D$fine, "standard", D$fine); s$SENS_RUN <- nm
+    run_step(paste0("refit_", nm), SCRIPTS[["model"]], set = s)
+    run_step(paste0("raw_vs_model_", nm), SCRIPTS[["raw_model"]],
+             set = list(MODEL_DIR = file.path(D$fine, paste0("sens_", nm)), CY_CSV = CY,
+                        N_SAMPLES = N_SAMPLES, START_YEARS = WIN[[nm]][1], END_YEARS = WIN[[nm]][2]))
+  }
+  run_step("window_refits", SCRIPTS[["windows"]],
+           set = list(FULL_DIR = D$fine, OUT_DIR = file.path(D$fine, "window_refits")))
+}
+
+# =========================================================================
 # Collect what the paper uses into published_version/paper/
 # =========================================================================
 cp <- function(from, to_sub) {
@@ -184,6 +209,8 @@ if (file.exists(file.path(D$cal, "calibration_curves.png")))
   file.copy(file.path(D$cal, "calibration_curves.png"),
             file.path(D$paper, "figures", "FigS1_calibration_curves.png"), overwrite = TRUE)
 cp(list.files(F, pattern = "\\.gif$", full.names = TRUE), "animations")
+cp(file.path(D$fine, "window_refits", "FigS4_window_refits.png"), "figures")
+cp(file.path(D$fine, "window_refits", c("window_refits.csv", "window_refits.txt")), "tables")
 cp(c(file.path(D$cal, "iceland_median_by_year.png"),
      file.path(D$scr, "climate_check.png"),
      file.path(F, "elevation_effect.png"),

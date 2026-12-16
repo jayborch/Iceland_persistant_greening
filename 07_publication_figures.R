@@ -352,16 +352,16 @@ if (file.exists(f_rvm) && file.exists(f_ps)) {
   mtext(sprintf("(a) Cell trends, 1990-2025 (r = %.2f)", cor(rv$raw_sen, rv$model)), side = 3, adj = 0,
         line = 0.2, font = 2, cex = 0.8)
   lp <- function(sub, xv, xlab, title) {
-    yl <- range(c(sub$raw_median, sub$model_nat_lo, sub$model_nat_hi))
-    plot(sub[[xv]], sub$raw_median, type = "n", ylim = yl, xlab = xlab, ylab = "", bty = "n"); ylab_m("National trend (NDVI/decade)")
+    yl <- range(c(sub$raw_mean, sub$model_nat_lo, sub$model_nat_hi))
+    plot(sub[[xv]], sub$raw_mean, type = "n", ylim = yl, xlab = xlab, ylab = "", bty = "n"); ylab_m("National trend (NDVI/decade)")
     polygon(c(sub[[xv]], rev(sub[[xv]])), c(sub$model_nat_lo, rev(sub$model_nat_hi)), col = adjustcolor(COL_COND, 0.18), border = NA)
     lines(sub[[xv]], sub$model_nat, col = COL_COND, lwd = 2); points(sub[[xv]], sub$model_nat, pch = 19, col = COL_COND, cex = 0.7)
-    lines(sub[[xv]], sub$raw_median, col = COL_RAW, lwd = 2); points(sub[[xv]], sub$raw_median, pch = 21, bg = "white", col = COL_RAW, cex = 0.7)
+    lines(sub[[xv]], sub$raw_mean, col = COL_RAW, lwd = 2); points(sub[[xv]], sub$raw_mean, pch = 21, bg = "white", col = COL_RAW, cex = 0.7)
     mtext(title, side = 3, adj = 0, line = 0.2, font = 2, cex = 0.8)
   }
   lp(ps[end == max(end)], "start", "Start year", sprintf("(b) Trend to %d by start year", max(ps$end)))
   legend("bottomleft", bty = "n", cex = 0.72, lwd = 2, pch = c(21, 19), pt.bg = "white", col = c(COL_RAW, COL_COND),
-         legend = c("Raw (median of cell Theil-Sen)", "Model lasting condition (95% CrI)"))
+         legend = c("Raw (mean of cell Theil-Sen slopes)", "Model lasting condition (95% CrI)"))
   lp(ps[start == min(start)], "end", "End year", sprintf("(c) Trend from %d by end year", min(ps$start)))
   yl <- c(0, max(c(ps$raw_green, ps$mod_green)) * 1.05)
   plot(range(ps$start), yl, type = "n", xlab = "Start year", ylab = "", yaxt = "n", bty = "n")

@@ -23,14 +23,16 @@ Run them in this order. `00_run_all.R` runs them all.
 | `06_raw_vs_model_trends.R` | Per-cell Theil–Sen trends of the raw data compared with the model, across 36 start/end periods |
 | `07_publication_figures.R` | Figures 1–7 and S1–S3 |
 | `08_animate_ndvi.R` | Animations S1–S3 (annual 1 km maps, 1990–2025) |
+| `09_window_refits.R` | Robustness check: compares the model refitted without 1990–1995 or without 2021–2025 with the full-record fit and the raw trends (Figure S4) |
 
-`03_INLA_climate.R` is run five times by `00_run_all.R`:
+`03_INLA_climate.R` is run seven times by `00_run_all.R`:
 
 1. Without climate, on a coarse mesh (for step 4).
 2. With climate on the coarse mesh.
 3. On the fine mesh with the fast approximation.
 4. On the fine mesh with the full approximation (the results in the paper).
 5. With 10% of cells withheld, for validation.
+6. On the fine mesh (fast approximation) without 1990–1995, and without 2021–2025 (for step 9).
 
 Each fit starts from the previous fit's hyperparameters.
 
