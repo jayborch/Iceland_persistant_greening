@@ -1,5 +1,5 @@
 ###########################################################################
-# 00 – Run the whole analysis, in order, into one folder: published_version/
+# 00 - Run the whole analysis, in order, into one folder: published_version/
 #
 # Open the RStudio project (or setwd() to this folder), put the data in data/
 # (see README.md) and run:
@@ -39,6 +39,9 @@ RUN_VALIDATION   <- TRUE       # holdout validation (Table 4)
 RUN_ANIMATIONS   <- TRUE       # Animations S1-S3 (needs the magick package)
 RUN_WINDOW_REFITS <- TRUE      # refit (fine mesh, fast) without 1990-95 and without 2021-25 (Figure S4)
 VALIDATION_LEVEL <- "standard" # mesh for the holdout fit: "preview" (~2-3 h) or "standard"
+THREADS    <- "16:1"           # INLA threads for every model step (number of cores)
+TEST_MODE  <- FALSE            # TRUE: quick check of the whole chain on TEST_CELLS cells, coarse
+TEST_CELLS <- 300              #   mesh for every fit, 50 samples -> published_version_test/
 STOP_AFTER <- NULL             # e.g. "screening" to stop and look before the climate fits
 REDO       <- character()      # labels to rerun, e.g. "figures"
 
@@ -53,6 +56,9 @@ SCRIPTS <- c(calibration = "01_clean_calibrate_annual.R",
              windows     = "09_window_refits.R")
 miss <- SCRIPTS[!file.exists(SCRIPTS)]
 if (length(miss)) stop("Not found in ", getwd(), ": ", paste(miss, collapse = ", "))
+
+if (TEST_MODE) { PUB <- paste0(PUB, "_test"); N_SAMPLES <- 50 }
+lv <- function(level) if (TEST_MODE) "preview" else level      # test: coarse mesh everywhere
 
 # ------------------------------ FOLDERS ----------------------------------
 D <- list(cal    = file.path(PUB, "01_calibration"),
@@ -96,7 +102,10 @@ run_step <- function(label, script, set = list(), subs = character()) {
   t0 <- Sys.time()
   e <- new.env(parent = globalenv())
   set.seed(2026)
-  source(tmp, local = e, encoding = "UTF-8")
+  # parse the whole script first (UTF-8; a parse error stops here instead of part of the
+  # script running), then evaluate it expression by expression in the clean environment
+  exprs <- parse(text = x, keep.source = FALSE)
+  for (ex in exprs) eval(ex, envir = e)
   while (sink.number() > 0) sink()
   grDevices::graphics.off()
   mins <- round(as.numeric(difftime(Sys.time(), t0, units = "mins")), 1)
@@ -113,7 +122,9 @@ stop_here <- function(label) if (identical(STOP_AFTER, label)) {
 
 # settings for every model fit
 fit_set <- function(out, level, warm, climate = TRUE)
-  list(CY_CSV = CY, OUT_DIR = out, WARM_FROM = warm, RUN_LEVEL = level,
+  list(CY_CSV = CY, OUT_DIR = out, WARM_FROM = warm, RUN_LEVEL = lv(level),
+       NUM_THREADS = THREADS, SUBSAMPLE_CELLS = if (TEST_MODE) TEST_CELLS else NULL,
+       OPT_TOLERANCE = if (TEST_MODE) 0.05 else 0.001,       # test: stop the search early
        N_SAMPLES = N_SAMPLES, CALIB_PRIOR_CSV = CAL, CLIMATE = climate,
        CLIMATE_CSV = CLIM, CLIM_VAR = CLIM_VAR, CLIM_TERMS = CLIM_TERMS,
        VALIDATE = FALSE, SENS_RUN = NULL)
@@ -123,7 +134,8 @@ SEEDED <- c("smp <- inla.posterior.sample(N_SAMPLES, fit)" =
 # =========================================================================
 # 1-2. Calibration and annual NDVI; ERA5-Land anomalies
 # =========================================================================
-run_step("calibration", SCRIPTS[["calibration"]], set = list(DATA_DIR = DATA_DIR, OUT_DIR = D$cal))
+run_step("calibration", SCRIPTS[["calibration"]],
+         set = c(list(DATA_DIR = DATA_DIR, OUT_DIR = D$cal), if (TEST_MODE) list(CAL_BOOT = 3)))
 run_step("climate", SCRIPTS[["climate"]],
          set = list(CLIM_DIR = DATA_DIR, CY_CSV = CY, OUT_DIR = D$clim))
 
@@ -155,9 +167,9 @@ run_step("model_final", SCRIPTS[["model"]], set = fit_set(D$final, "final", D$fi
 # Results from the final model
 # =========================================================================
 run_step("paper_numbers", SCRIPTS[["numbers"]],
-         set = list(MODEL_DIR = D$final, CY_CSV = CY, N_SAMPLES = N_SAMPLES))
+         set = list(MODEL_DIR = D$final, CY_CSV = CY, N_SAMPLES = N_SAMPLES, THREADS = THREADS))
 run_step("raw_vs_model", SCRIPTS[["raw_model"]],
-         set = list(MODEL_DIR = D$final, CY_CSV = CY, N_SAMPLES = N_SAMPLES))
+         set = list(MODEL_DIR = D$final, CY_CSV = CY, N_SAMPLES = N_SAMPLES, THREADS = THREADS))
 run_step("figures", SCRIPTS[["figures"]],
          set = list(MODEL_DIR = D$final, CY_CSV = CY, MESH_COARSE_DIR = D$coarse))
 
@@ -179,7 +191,7 @@ if (RUN_VALIDATION) {
 # =========================================================================
 if (RUN_WINDOW_REFITS) {
   run_step("raw_vs_model_fine", SCRIPTS[["raw_model"]],
-           set = list(MODEL_DIR = D$fine, CY_CSV = CY, N_SAMPLES = N_SAMPLES,
+           set = list(MODEL_DIR = D$fine, CY_CSV = CY, N_SAMPLES = N_SAMPLES, THREADS = THREADS,
                       START_YEARS = c(1990, 1996), END_YEARS = c(2020, 2025)))
   WIN <- list(from1996 = c(1996, 2025), to2020 = c(1990, 2020))
   for (nm in names(WIN)) {
@@ -187,7 +199,7 @@ if (RUN_WINDOW_REFITS) {
     run_step(paste0("refit_", nm), SCRIPTS[["model"]], set = s)
     run_step(paste0("raw_vs_model_", nm), SCRIPTS[["raw_model"]],
              set = list(MODEL_DIR = file.path(D$fine, paste0("sens_", nm)), CY_CSV = CY,
-                        N_SAMPLES = N_SAMPLES, START_YEARS = WIN[[nm]][1], END_YEARS = WIN[[nm]][2]))
+                        N_SAMPLES = N_SAMPLES, THREADS = THREADS, START_YEARS = WIN[[nm]][1], END_YEARS = WIN[[nm]][2]))
   }
   run_step("window_refits", SCRIPTS[["windows"]],
            set = list(FULL_DIR = D$fine, OUT_DIR = file.path(D$fine, "window_refits")))
@@ -238,7 +250,7 @@ cp(c(file.path(F, c("trend_map_1km.tif", "trend_components_1km.tif",
                     "ndvi_condition_mean_1km.tif", "ndvi_condition_sd_1km.tif")), CY), "data")
 
 # software versions for the Methods (R version, package citations)
-pk <- c("INLA", "fmesher", "data.table", "terra", "mgcv", "splines", "Matrix", "ggplot2")
+pk <- c("INLA", "fmesher", "sn", "data.table", "terra", "mgcv", "splines", "Matrix", "ggplot2", "magick", "geodata")
 writeLines(c(R.version.string,
              sapply(pk, function(p) paste(p, tryCatch(as.character(packageVersion(p)), error = function(e) "-"))),
              "", capture.output(sessionInfo())), file.path(D$paper, "session_info.txt"))

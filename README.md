@@ -82,11 +82,11 @@ Outputs go to `published_version/`. Everything used in the manuscript is copied 
 ## Requirements
 
 - R ≥ 4.3
-- CRAN packages: `data.table`, `terra`, `mgcv`, `ggplot2`, `Matrix`, `fmesher`, `magick`, `geodata` (`splines` is part of base R)
+- CRAN packages: `data.table`, `terra`, `mgcv`, `ggplot2`, `Matrix`, `fmesher`, `sn`, `magick`, `geodata` (`splines` is part of base R)
 - R-INLA (version 25.10.19 was used):
 
 ```r
-install.packages(c("data.table", "terra", "mgcv", "ggplot2", "Matrix", "fmesher", "magick", "geodata"))
+install.packages(c("data.table", "terra", "mgcv", "ggplot2", "Matrix", "fmesher", "sn", "magick", "geodata"))
 install.packages("INLA", repos = c(getOption("repos"), INLA = "https://inla.r-inla-download.org/R/stable"),
                  dep = TRUE)
 ```

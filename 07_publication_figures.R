@@ -124,10 +124,13 @@ sym_lim <- function(v, q = 0.98) { m <- signif(quantile(abs(v), q, na.rm = TRUE)
 cells <- unique(cy[, .(cell_id, x, y)])
 # Iceland outline (shapefile or GADM) -> clip the elevation raster to it
 isl <- if (!is.null(ICELAND_SHP)) vect(ICELAND_SHP) else {
-  if (!requireNamespace("geodata", quietly = TRUE))
-    stop("Figure 1 needs an outline of Iceland: install.packages(\"geodata\") (GADM outline, ",
-         "downloaded once to data/) or set ICELAND_SHP to a polygon file")
-  geodata::gadm("ISL", level = 0, path = "data")
+  g <- if (requireNamespace("geodata", quietly = TRUE))
+    tryCatch(geodata::gadm("ISL", level = 0, path = "data"), error = function(e) NULL) else NULL
+  if (is.null(g)) {                     # no geodata package, or the download failed (returns NULL)
+    cat("!! No Iceland outline (geodata missing or GADM download failed): Figure 1 uses the",
+        "DEM's land area instead. Install geodata or set ICELAND_SHP for a proper outline.\n")
+    as.polygons(land, dissolve = TRUE)
+  } else g
 }
 isl <- aggregate(project(isl, crs_r))
 fig_dem <- file.path(dirname(DEM_FIG), sprintf("dem_fig1_%dm.tif", FIG1_RES_M))
@@ -314,6 +317,10 @@ if (!isTRUE(ob$CLIM_SPATIAL)) {
   # so a map would just redraw the DEM. Plot beta against elevation instead.
   bt <- data.table(elev = grid$elev_mean, b = r_b[grid$cell][, 1], s = r_bs[grid$cell][, 1])
   bt <- bt[is.finite(b) & is.finite(elev)][order(elev)]
+  # plot only the elevation range covered by the sampled cells (above it is extrapolation)
+  samp_elev <- grid$elev_mean[match(cellFromXY(tmpl, cbind(cells$x, cells$y)), grid$cell)]
+  samp_elev <- samp_elev[is.finite(samp_elev)]
+  bt <- bt[elev >= min(samp_elev) & elev <= max(samp_elev)]
   open_png("Fig6_beta_elevation.png", 70, 90)
   par(mar = c(3.4, 4.4, 1, 0.8))
   plot(bt$elev, bt$b, type = "n", bty = "l", xlab = "", ylab = "",
@@ -321,7 +328,7 @@ if (!isTRUE(ob$CLIM_SPATIAL)) {
   polygon(c(bt$elev, rev(bt$elev)), c(bt$b - 1.96 * bt$s, rev(bt$b + 1.96 * bt$s)),
           col = adjustcolor(COL_TC, 0.25), border = NA)
   lines(bt$elev, bt$b, lwd = 1.6, col = COL_TC); abline(h = 0, col = "grey60", lty = 2)
-  set.seed(1); rug(sample(bt$elev, min(400, nrow(bt))), col = "grey40", ticksize = 0.025)
+  set.seed(1); rug(sample(samp_elev, min(400, length(samp_elev))), col = "grey40", ticksize = 0.025)
   mtext("Mean cell elevation (m)", side = 1, line = 2.2, cex = par("cex"))
   ylab_m("Temperature sensitivity (NDVI per °C)", 3.2)
   done("Fig6_beta_elevation.png")
